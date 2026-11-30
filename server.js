@@ -1,6 +1,8 @@
 const express = require("express");
+const path = require("path");
 const app = express();
 app.use(express.json());
+app.use("/client", express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
@@ -631,7 +633,7 @@ app.get("/", (_req, res) => {
         btn.disabled = false;
       }
     }
-  <\/script>
+  <\\/script>
 </body>
 </html>\`;
 

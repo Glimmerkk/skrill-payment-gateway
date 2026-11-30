@@ -1,0 +1,119 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Gateway Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 14px;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #F4EFF6;
+      font-family: Arial, sans-serif;
+      color: #302238;
+    }
+    .card {
+      width: 100%;
+      max-width: 430px;
+      padding: 28px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(50, 20, 60, .09);
+    }
+    .header {
+      margin: -28px -28px 24px;
+      padding: 24px 28px;
+      color: #fff;
+      background: #6F1D82;
+      border-radius: 16px 16px 0 0;
+    }
+    h1 { margin: 0 0 8px; font-size: 23px; }
+    .subtitle { margin: 0; font-size: 13px; opacity: .9; }
+    .demo {
+      padding: 10px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      background: #F4EFF6;
+      color: #531263;
+      font-size: 13px;
+      text-align: center;
+      font-weight: bold;
+    }
+    label { display: block; margin: 15px 0 7px; font-size: 14px; font-weight: bold; }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #6F1D82;
+      color: white;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #531263; }
+    #result { margin-top: 16px; font-size: 14px; line-height: 1.5; }
+    .notice { margin-top: 20px; color: #666; font-size: 12px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="header">
+      <h1>Payment Gateway</h1>
+      <p class="subtitle">Demonstration payment portal</p>
+    </header>
+
+    <div class="demo">TEST MODE — NO REAL PAYMENT</div>
+
+    <form id="demoForm">
+      <label for="amount">Demo amount</label>
+      <input id="amount" type="number" min="1" step="0.01"
+             placeholder="Enter an amount" required>
+
+      <label for="reference">Demo transaction reference</label>
+      <input id="reference" type="text" maxlength="40"
+             placeholder="Enter a test reference" required>
+
+      <button type="submit">Submit Demo Request</button>
+    </form>
+
+    <div id="result" role="status"></div>
+
+    <p class="notice">
+      This is an independent coursework demonstration, not an official
+      Skrill website. Do not enter real payment credentials or financial
+      information. This page does not process payments.
+    </p>
+  </main>
+
+  <script>
+    document.getElementById("demoForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const amount = Number(document.getElementById("amount").value);
+      const reference = document.getElementById("reference").value.trim();
+
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        document.getElementById("result").textContent =
+          "Please enter a valid demo amount and reference.";
+        return;
+      }
+
+      document.getElementById("result").textContent =
+        "Demo request prepared successfully. No payment was made or sent for approval.";
+    });
+  </script>
+</body>
+</html>
