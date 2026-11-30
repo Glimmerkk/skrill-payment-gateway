@@ -1,0 +1,12 @@
+﻿{
+  "name": "skrill-payment-gateway",
+  "version": "1.0.0",
+  "description": "Skrill Payment Gateway",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
